@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DISPATCHER
+  CARGO_OWNER
+  DRIVER
+}
+
+enum ShipmentStatus {
+  PENDING
+  ASSIGNED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  phone     String?
+  role      Role     @default(DRIVER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  shipmentsAsOwner  Shipment[] @relation("CargoOwnerShipments")
+  shipmentsAsDriver Shipment[] @relation("DriverShipments")
+  ledgers           Ledger[]
+}
+
+model Shipment {
+  id             String         @id @default(uuid())
+  trackingNumber String         @unique
+  status         ShipmentStatus @default(PENDING)
+  cargoOwnerId   String
+  driverId       String?
+  
+  origin         String
+  destination    String
+  pickupLat      Float
+  pickupLng      Float
+  dropoffLat     Float
+  dropoffLng     Float
+
+  price          Float
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  // Relations
+  cargoOwner User      @relation("CargoOwnerShipments", fields: [cargoOwnerId], references: [id])
+  driver     User?     @relation("DriverShipments", fields: [driverId], references: [id])
+  ledgers    Ledger[]
+}
+
+model Ledger {
+  id          String   @id @default(uuid())
+  userId      String
+  shipmentId  String?
+  amount      Float
+  type        String   // e.g., 'CREDIT', 'DEBIT', 'ESCROW', 'PAYOUT'
+  description String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id])
+  shipment Shipment? @relation(fields: [shipmentId], references: [id])
+}
+
+model TelemetryLog {
+  id        String   @id @default(uuid())
+  driverId  String
+  latitude  Float
+  longitude Float
+  speed     Float?
+  heading   Float?
+  timestamp DateTime @default(now())
+  
+  // Note: For advanced PostGIS raw queries on coordinates, we can add raw SQL migrations later.
+}
